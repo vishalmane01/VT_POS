@@ -1,0 +1,41 @@
+import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { CustomersService } from './customers.service';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+
+@Controller('customers')
+@UseGuards(JwtAuthGuard)
+export class CustomersController {
+  constructor(private readonly customersService: CustomersService) {}
+
+  @Get()
+  async getCustomers(@Query('q') query?: string) {
+    return this.customersService.findAll(query);
+  }
+
+  @Get(':id')
+  async getCustomerById(@Param('id') id: string) {
+    return this.customersService.findOne(id);
+  }
+
+  @Post()
+  async createCustomer(@Body() body: any) {
+    return this.customersService.create(body);
+  }
+
+  @Put(':id')
+  async updateCustomer(@Param('id') id: string, @Body() body: any) {
+    return this.customersService.update(id, body);
+  }
+
+  @Post(':id/payments')
+  async recordPayment(@Param('id') id: string, @Body() body: any) {
+    return this.customersService.recordPayment(id, body);
+  }
+
+  @Delete(':id')
+  async deleteCustomer(@Param('id') id: string) {
+    return this.customersService.delete(id);
+  }
+}
+
+

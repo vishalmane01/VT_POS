@@ -1,0 +1,430 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      String   @default("CASHIER") // OWNER, MANAGER, CASHIER, INVENTORY_STAFF, ACCOUNTANT
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  stockMovements StockMovement[]
+  sales          Sale[]
+  expenses       Expense[]
+  auditLogs      AuditLog[]
+}
+
+model Category {
+  id        String   @id @default(uuid())
+  name      String
+  code      String   @unique
+  parentId  String?
+  parent    Category? @relation("CategoryHierarchy", fields: [parentId], references: [id])
+  children  Category[] @relation("CategoryHierarchy")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  products Product[] @relation("ProductCategory")
+  subProducts Product[] @relation("ProductSubcategory")
+}
+
+model Brand {
+  id          String   @id @default(uuid())
+  name        String
+  code        String   @unique
+  description String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  products Product[] @relation("BrandProducts")
+}
+
+model Unit {
+  id            String   @id @default(uuid())
+  name          String
+  symbol        String   @unique
+  allowDecimals Boolean  @default(true)
+  active        Boolean  @default(true)
+
+  products         Product[]
+  fromConversions  UnitConversion[] @relation("FromUnit")
+  toConversions    UnitConversion[] @relation("ToUnit")
+}
+
+model UnitConversion {
+  id               String @id @default(uuid())
+  fromUnitId       String
+  fromUnit         Unit   @relation("FromUnit", fields: [fromUnitId], references: [id])
+  toUnitId         String
+  toUnit           Unit   @relation("ToUnit", fields: [toUnitId], references: [id])
+  conversionFactor Float
+}
+
+model Product {
+  id              String   @id @default(uuid())
+  name            String
+  productCode     String   @unique
+  sku             String   @unique
+  categoryId      String
+  category        Category @relation("ProductCategory", fields: [categoryId], references: [id])
+  subcategoryId   String?
+  subcategory     Category? @relation("ProductSubcategory", fields: [subcategoryId], references: [id])
+  brandId         String?
+  brand           Brand?   @relation("BrandProducts", fields: [brandId], references: [id])
+  unitId          String
+  unit            Unit     @relation(fields: [unitId], references: [id])
+  purchasePrice   Float    @default(0)
+  costPrice       Float    @default(0)
+  mrp             Float    @default(0)
+  sellingPrice    Float    @default(0)
+  contractorPrice Float    @default(0)
+  wholesalePrice  Float    @default(0)
+  dealerPrice     Float    @default(0)
+  gstRate         Float    @default(18)
+  hsnSac          String   @default("7318")
+  minStock        Float    @default(5)
+  currentStock    Float    @default(0)
+  description     String?
+  imageUrl        String?
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  variants       ProductVariant[]
+  specifications ProductSpecification[]
+  serialNumbers  SerialNumber[]
+  inventory      Inventory[]
+  stockMovements StockMovement[]
+  saleItems      SaleItem[]
+  purchaseItems  PurchaseItem[]
+}
+
+model ProductVariant {
+  id              String  @id @default(uuid())
+  productId       String
+  product         Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name            String
+  sku             String  @unique
+  size            String?
+  grade           String?
+  material        String?
+  color           String?
+  purchasePrice   Float   @default(0)
+  mrp             Float   @default(0)
+  sellingPrice    Float   @default(0)
+  contractorPrice Float   @default(0)
+  wholesalePrice  Float   @default(0)
+  dealerPrice     Float   @default(0)
+  currentStock    Float   @default(0)
+  active          Boolean @default(true)
+
+  serialNumbers  SerialNumber[]
+  inventory      Inventory[]
+  stockMovements StockMovement[]
+  saleItems      SaleItem[]
+  purchaseItems  PurchaseItem[]
+}
+
+model ProductSpecification {
+  id        String  @id @default(uuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  key       String
+  value     String
+}
+
+model SerialNumber {
+  id           String          @id @default(uuid())
+  productId    String
+  product      Product         @relation(fields: [productId], references: [id])
+  variantId    String?
+  variant      ProductVariant? @relation(fields: [variantId], references: [id])
+  serialNumber String          @unique
+  status       String          @default("AVAILABLE") // AVAILABLE, SOLD, RESERVED, DAMAGED
+  createdAt    DateTime        @default(now())
+}
+
+model WarehouseLocation {
+  id        String  @id @default(uuid())
+  name      String
+  code      String  @unique
+  isDefault Boolean @default(false)
+
+  inventory      Inventory[]
+  stockMovements StockMovement[]
+}
+
+model Inventory {
+  id               String            @id @default(uuid())
+  productId        String
+  product          Product           @relation(fields: [productId], references: [id])
+  variantId        String?
+  variant          ProductVariant?   @relation(fields: [variantId], references: [id])
+  locationId       String
+  location         WarehouseLocation @relation(fields: [locationId], references: [id])
+  quantity         Float             @default(0)
+  reservedQuantity Float             @default(0)
+
+  @@unique([productId, variantId, locationId])
+}
+
+model StockMovement {
+  id           String            @id @default(uuid())
+  productId    String
+  product      Product           @relation(fields: [productId], references: [id])
+  variantId    String?
+  variant      ProductVariant?   @relation(fields: [variantId], references: [id])
+  locationId   String
+  location     WarehouseLocation @relation(fields: [locationId], references: [id])
+  quantity     Float
+  movementType String            // OPENING_STOCK, PURCHASE, SALE, RETURN, DAMAGE, ADJUSTMENT, TRANSFER_IN, TRANSFER_OUT
+  referenceDoc String?
+  userId       String
+  user         User              @relation(fields: [userId], references: [id])
+  notes        String?
+  createdAt    DateTime          @default(now())
+}
+
+model Customer {
+  id             String   @id @default(uuid())
+  name           String
+  mobile         String   @unique
+  email          String?
+  address        String?
+  gstin          String?
+  customerType   String   @default("WALK_IN") // WALK_IN, INDIVIDUAL, CONTRACTOR, BUILDER, ENGINEER, COMPANY, DEALER
+  creditLimit    Float    @default(50000)
+  openingBalance Float    @default(0)
+  currentBalance Float    @default(0)
+  notes          String?
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  sites          CustomerSite[]
+  ledgers        CustomerLedger[]
+  sales          Sale[]
+  payments       Payment[]
+}
+
+model CustomerSite {
+  id            String   @id @default(uuid())
+  customerId    String
+  customer      Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  siteName      String
+  address       String
+  contactPerson String?
+  mobile        String?
+}
+
+model CustomerLedger {
+  id          String   @id @default(uuid())
+  customerId  String
+  customer    Customer @relation(fields: [customerId], references: [id])
+  saleId      String?
+  date        DateTime @default(now())
+  description String
+  debit       Float    @default(0)
+  credit      Float    @default(0)
+  balance     Float
+  referenceNo String?
+}
+
+model Supplier {
+  id             String   @id @default(uuid())
+  name           String
+  company        String
+  mobile         String   @unique
+  email          String?
+  address        String?
+  gstin          String?
+  paymentTerms   String?
+  openingBalance Float    @default(0)
+  currentBalance Float    @default(0)
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  purchases SupplierPurchase[]
+  ledgers   SupplierLedger[]
+  payments  Payment[]
+}
+
+model SupplierLedger {
+  id          String           @id @default(uuid())
+  supplierId  String
+  supplier    Supplier         @relation(fields: [supplierId], references: [id])
+  purchaseId  String?
+  date        DateTime         @default(now())
+  description String
+  debit       Float            @default(0)
+  credit      Float            @default(0)
+  balance     Float
+  referenceNo String?
+}
+
+model SupplierPurchase {
+  id           String   @id @default(uuid())
+  invoiceNo    String   @unique
+  purchaseDate DateTime @default(now())
+  supplierId   String
+  supplier     Supplier @relation(fields: [supplierId], references: [id])
+  totalAmount  Float
+  paidAmount   Float    @default(0)
+  dueAmount    Float    @default(0)
+  status       String   @default("COMPLETED")
+  notes        String?
+  createdAt    DateTime @default(now())
+
+  items PurchaseItem[]
+}
+
+model PurchaseItem {
+  id          String            @id @default(uuid())
+  purchaseId  String
+  purchase    SupplierPurchase  @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  productId   String
+  product     Product           @relation(fields: [productId], references: [id])
+  variantId   String?
+  variant     ProductVariant?   @relation(fields: [variantId], references: [id])
+  quantity    Float
+  unitPrice   Float
+  gstRate     Float             @default(18)
+  totalAmount Float
+}
+
+model Sale {
+  id              String   @id @default(uuid())
+  invoiceNumber   String   @unique
+  invoiceDate     DateTime @default(now())
+  customerId      String?
+  customer        Customer? @relation(fields: [customerId], references: [id])
+  customerName    String
+  customerMobile  String?
+  customerAddress String?
+  customerType    String   @default("WALK_IN")
+  subtotal      Float
+  discountTotal Float    @default(0)
+  taxTotal      Float    @default(0)
+  cgstTotal     Float    @default(0)
+  sgstTotal     Float    @default(0)
+  igstTotal     Float    @default(0)
+  labourCharge  Float    @default(0)
+  transportationCharge Float @default(0)
+  grandTotal    Float
+  paidAmount    Float
+  dueAmount     Float    @default(0)
+  paymentMethod String   @default("CASH") // CASH, UPI, CREDIT_CARD, BANK_TRANSFER, CREDIT_UDHAR, SPLIT
+  status        String   @default("COMPLETED") // COMPLETED, CANCELLED, RETURNED, PARTIALLY_RETURNED
+  cashierId     String
+  cashier       User     @relation(fields: [cashierId], references: [id])
+  notes         String?
+  createdAt     DateTime @default(now())
+
+  items    SaleItem[]
+  payments Payment[]
+}
+
+model SaleItem {
+  id                 String          @id @default(uuid())
+  saleId             String
+  sale               Sale            @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  productId          String
+  product            Product         @relation(fields: [productId], references: [id])
+  variantId          String?
+  variant            ProductVariant? @relation(fields: [variantId], references: [id])
+  productName        String
+  sku                String
+  unitSymbol         String
+  quantity           Float
+  unitPrice          Float
+  mrp                Float
+  discountPercentage Float           @default(0)
+  discountAmount     Float           @default(0)
+  gstRate            Float           @default(18)
+  hsnSac             String          @default("7318")
+  taxableAmount      Float
+  taxAmount          Float
+  totalAmount        Float
+}
+
+model Payment {
+  id            String    @id @default(uuid())
+  saleId        String?
+  sale          Sale?     @relation(fields: [saleId], references: [id])
+  customerId    String?
+  customer      Customer? @relation(fields: [customerId], references: [id])
+  supplierId    String?
+  supplier      Supplier? @relation(fields: [supplierId], references: [id])
+  amount        Float
+  paymentMethod String    // CASH, UPI, BANK_TRANSFER, CREDIT_CARD
+  referenceNo   String?
+  notes         String?
+  createdAt     DateTime  @default(now())
+}
+
+model Quotation {
+  id              String   @id @default(uuid())
+  quotationNumber String   @unique
+  customerId      String?
+  customerName    String
+  totalAmount     Float
+  status          String   @default("DRAFT") // DRAFT, SENT, APPROVED, CONVERTED
+  validUntil      DateTime
+  createdAt       DateTime @default(now())
+}
+
+model DeliveryChallan {
+  id            String   @id @default(uuid())
+  challanNumber String   @unique
+  customerId    String
+  siteName      String?
+  vehicleNo     String?
+  driverName    String?
+  date          DateTime @default(now())
+  status        String   @default("DELIVERED")
+}
+
+model Expense {
+  id            String   @id @default(uuid())
+  category      String
+  amount        Float
+  paymentMethod String   @default("CASH")
+  description   String
+  userId        String
+  user          User     @relation(fields: [userId], references: [id])
+  date          DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  userName  String
+  action    String
+  entity    String
+  entityId  String
+  oldValue  String?
+  newValue  String?
+  timestamp DateTime @default(now())
+}
+
+model SystemSettings {
+  id                 String @id @default("default")
+  shopName           String @default("Shree Samarth Hardware & Building Materials")
+  shopAddress        String @default("Plot 42, Industrial Estate, Kolhapur Road, MH")
+  shopMobile         String @default("+91 9876543210")
+  shopEmail          String @default("contact@samarthhardware.com")
+  gstin              String @default("27AAAAA0000A1Z5")
+  currency           String @default("INR")
+  thermalPaperSize   String @default("80mm")
+  termsAndConditions String @default("1. Goods once sold will not be taken back without receipt. 2. Subject to local jurisdiction.")
+}
