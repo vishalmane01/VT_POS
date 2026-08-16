@@ -203,4 +203,160 @@ export class InventoryService {
 
     return { success: true, count: movements.length, movements };
   }
+
+  // 7. Bulk Import Products & Stock from Excel Sheet
+  async bulkImportProducts(rows: any[], userId?: string) {
+    if (!Array.isArray(rows) || rows.length === 0) {
+      throw new BadRequestException('No product rows provided for import');
+    }
+
+    const defaultLocation = await this.prisma.warehouseLocation.findFirst({
+      where: { isDefault: true },
+    });
+
+    const defaultCategory = await this.prisma.category.findFirst({ orderBy: { createdAt: 'asc' } });
+    const defaultUnit = await this.prisma.unit.findFirst();
+    const defaultUser = userId ? userId : (await this.prisma.user.findFirst())?.id;
+
+    let createdCount = 0;
+    let updatedCount = 0;
+    let skippedCount = 0;
+
+    // Pre-fetch categories & units map
+    const allCategories = await this.prisma.category.findMany();
+    const categoryMap = new Map<string, string>();
+    allCategories.forEach((c) => {
+      categoryMap.set(c.name.toLowerCase().trim(), c.id);
+    });
+
+    const allUnits = await this.prisma.unit.findMany();
+    const unitMap = new Map<string, string>();
+    allUnits.forEach((u) => {
+      unitMap.set(u.symbol.toLowerCase().trim(), u.id);
+      unitMap.set(u.name.toLowerCase().trim(), u.id);
+    });
+
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const rawName = row.name || row['Product Name'] || row['NAME'] || row['Product'] || row['product_name'];
+      if (!rawName || typeof rawName !== 'string' || !rawName.trim()) {
+        skippedCount++;
+        continue;
+      }
+
+      const cleanName = rawName.trim();
+      let code = (row.productCode || row.code || row['Code/SKU'] || row['Product Code'] || row['SKU'] || row['code'] || '').toString().trim();
+      if (!code) {
+        code = `PRD-${Date.now().toString().slice(-5)}${i}`;
+      }
+      const sku = (row.sku || row['SKU'] || `SKU-${code}`).toString().trim();
+
+      // Category match/create
+      let categoryId = defaultCategory?.id;
+      const catName = (row.category || row['Category'] || row['category_name'] || '').toString().trim();
+      if (catName) {
+        const catKey = catName.toLowerCase();
+        if (categoryMap.has(catKey)) {
+          categoryId = categoryMap.get(catKey)!;
+        } else {
+          const slug = catName.toLowerCase().replace(/[^a-z0-9]/g, '-');
+          const newCat = await this.prisma.category.create({
+            data: { name: catName, code: `CAT-${slug}-${Date.now().toString().slice(-4)}` },
+          });
+          categoryId = newCat.id;
+          categoryMap.set(catKey, newCat.id);
+        }
+      }
+
+      // Unit match/create
+      let unitId = defaultUnit?.id;
+      const unitStr = (row.unit || row['Unit'] || row['Unit Name'] || row['unit_symbol'] || '').toString().trim();
+      if (unitStr) {
+        const unitKey = unitStr.toLowerCase();
+        if (unitMap.has(unitKey)) {
+          unitId = unitMap.get(unitKey)!;
+        } else {
+          const newUnit = await this.prisma.unit.create({
+            data: { name: unitStr, symbol: unitStr, allowDecimals: true },
+          });
+          unitId = newUnit.id;
+          unitMap.set(unitKey, newUnit.id);
+        }
+      }
+
+      const purchasePrice = Number(row.purchasePrice || row['Purchase Price (₹)'] || row['Purchase Price'] || row['purchase_price'] || 0);
+      const sellingPrice = Number(row.sellingPrice || row['Selling Price (₹)'] || row['Selling Price'] || row['selling_price'] || 0);
+      const mrp = Number(row.mrp || row['MRP (₹)'] || row['MRP'] || sellingPrice || 0);
+      const currentStock = Number(row.currentStock || row['Initial Stock'] || row['Current Stock'] || row['stock'] || 0);
+      const minStock = Number(row.minStock || row['Min Stock Alert'] || row['Min Stock'] || 5);
+      const gstRate = Number(row.gstRate || row['GST Rate (%)'] || row['GST Rate'] || 18);
+      const hsnSac = (row.hsnSac || row['HSN Code'] || row['HSN/SAC'] || '7318').toString();
+
+      // Check existing product
+      const existingProduct = await this.prisma.product.findFirst({
+        where: {
+          OR: [{ productCode: code }, { sku: sku }, { name: cleanName }],
+        },
+      });
+
+      if (existingProduct) {
+        await this.prisma.product.update({
+          where: { id: existingProduct.id },
+          data: {
+            sellingPrice: sellingPrice > 0 ? sellingPrice : existingProduct.sellingPrice,
+            purchasePrice: purchasePrice > 0 ? purchasePrice : existingProduct.purchasePrice,
+            costPrice: purchasePrice > 0 ? purchasePrice : existingProduct.costPrice,
+            mrp: mrp > 0 ? mrp : existingProduct.mrp,
+            currentStock: existingProduct.currentStock + currentStock,
+            minStock: minStock > 0 ? minStock : existingProduct.minStock,
+          },
+        });
+        updatedCount++;
+      } else {
+        const newProduct = await this.prisma.product.create({
+          data: {
+            name: cleanName,
+            productCode: code,
+            sku: sku,
+            categoryId: categoryId!,
+            unitId: unitId!,
+            purchasePrice,
+            costPrice: purchasePrice,
+            mrp,
+            sellingPrice,
+            contractorPrice: sellingPrice,
+            wholesalePrice: sellingPrice,
+            dealerPrice: sellingPrice,
+            currentStock,
+            minStock,
+            gstRate,
+            hsnSac,
+          },
+        });
+
+        if (currentStock > 0 && defaultLocation && defaultUser) {
+          await this.prisma.stockMovement.create({
+            data: {
+              productId: newProduct.id,
+              locationId: defaultLocation.id,
+              movementType: 'OPENING_STOCK',
+              quantity: currentStock,
+              referenceDoc: 'EXCEL_IMPORT',
+              notes: `Bulk Excel Sheet Import`,
+              userId: defaultUser,
+            },
+          });
+        }
+        createdCount++;
+      }
+    }
+
+    return {
+      success: true,
+      createdCount,
+      updatedCount,
+      skippedCount,
+      totalProcessed: rows.length,
+    };
+  }
 }

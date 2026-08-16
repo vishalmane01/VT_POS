@@ -2,27 +2,31 @@ import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchApi } from '../../api/client';
 import { formatCurrency } from '@hardware-pos/utilities';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import {
   FileText,
-  Printer,
+  Download,
   Plus,
   Send,
   X,
   Phone,
   MapPin,
-  Calendar,
   CheckCircle2,
   AlertCircle,
+  ShoppingBag,
 } from 'lucide-react';
 
 interface CustomerLedgerModalProps {
   customer: any;
   onClose: () => void;
+  onOpenPurchasedItems?: () => void;
 }
 
 export const CustomerLedgerModal: React.FC<CustomerLedgerModalProps> = ({
   customer: initialCustomer,
   onClose,
+  onOpenPurchasedItems,
 }) => {
   const queryClient = useQueryClient();
   const [isRecordPaymentOpen, setIsRecordPaymentOpen] = useState(false);
@@ -47,6 +51,7 @@ export const CustomerLedgerModal: React.FC<CustomerLedgerModalProps> = ({
   });
 
   const customer = data?.customer || (typeof initialCustomer === 'object' ? initialCustomer : null);
+  const shopName = settingsData?.settings?.shopName || 'Vaibhav Traders, Kashil';
 
   const handleRecordPayment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -85,11 +90,116 @@ export const CustomerLedgerModal: React.FC<CustomerLedgerModalProps> = ({
     }
   };
 
-  const handlePrint = () => {
-    window.print();
-  };
+  const handleDownloadPDF = () => {
+    if (!customer) return;
 
-  const shopName = settingsData?.settings?.shopName || 'Shree Samarth Hardware & Building Materials';
+    const doc = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: 'a4',
+    });
+
+    const dateStr = new Date().toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+
+    // 1. Header Banner
+    doc.setFillColor(30, 41, 59); // Dark slate
+    doc.rect(0, 0, 210, 24, 'F');
+
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13);
+    doc.text(shopName, 10, 11);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.text(`CUSTOMER ACCOUNT LEDGER STATEMENT | Date: ${dateStr}`, 10, 18);
+
+    // 2. Customer Summary Card
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(226, 232, 240);
+    doc.roundedRect(10, 27, 190, 26, 3, 3, 'FD');
+
+    doc.setTextColor(15, 23, 42);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.text(customer.name, 14, 34);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text(`Mobile: ${customer.mobile || 'N/A'}   |   Type: ${customer.customerType || 'RETAIL'}`, 14, 40);
+    if (customer.address) {
+      doc.text(`Address: ${customer.address}`, 14, 46);
+    }
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(15, 23, 42);
+    doc.text(`Total Transactions: ${customer.ledgers?.length || 0}`, 120, 34);
+
+    const isDue = (customer.currentBalance || 0) > 0;
+    if (isDue) {
+      doc.setTextColor(225, 29, 72);
+      doc.text(`Net Outstanding Balance: Rs.${(customer.currentBalance || 0).toLocaleString('en-IN')}`, 120, 42);
+    } else {
+      doc.setTextColor(16, 185, 129);
+      doc.text(`Net Balance: Rs.${(customer.currentBalance || 0).toLocaleString('en-IN')}`, 120, 42);
+    }
+
+    // 3. Build Ledger AutoTable Rows
+    const tableRows = (customer.ledgers || []).map((l: any, idx: number) => [
+      idx + 1,
+      new Date(l.date).toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+      `${l.description}`,
+      l.debit > 0 ? `Rs.${Number(l.debit).toFixed(2)}` : '-',
+      l.credit > 0 ? `Rs.${Number(l.credit).toFixed(2)}` : '-',
+      `Rs.${Number(l.balance).toFixed(2)}`,
+    ]);
+
+    // AutoTable layout: printable width = 190mm (left margin 10mm, right margin 10mm)
+    autoTable(doc, {
+      startY: 56,
+      margin: { left: 10, right: 10 },
+      head: [['#', 'Date & Time', 'Description', 'Debit (Billed)', 'Credit (Paid)', 'Balance Due']],
+      body: tableRows,
+      theme: 'grid',
+      headStyles: {
+        fillColor: [30, 41, 59], // dark slate
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+        fontSize: 8.5,
+      },
+      styles: {
+        fontSize: 8,
+        cellPadding: 2,
+        overflow: 'linebreak',
+      },
+      columnStyles: {
+        0: { cellWidth: 8, halign: 'center' },
+        1: { cellWidth: 32 },
+        2: { cellWidth: 70 },
+        3: { cellWidth: 26, halign: 'right', textColor: [225, 29, 72] },
+        4: { cellWidth: 26, halign: 'right', textColor: [16, 185, 129] },
+        5: { cellWidth: 28, halign: 'right', fontStyle: 'bold' },
+      },
+      alternateRowStyles: {
+        fillColor: [248, 250, 252],
+      },
+    });
+
+    const safeName = (customer.name || 'Customer').replace(/[^a-zA-Z0-9]/g, '_');
+    doc.save(`${safeName}_Ledger_Statement.pdf`);
+  };
 
   const handleSendWhatsAppSummary = () => {
     if (!customer) return;
@@ -97,7 +207,7 @@ export const CustomerLedgerModal: React.FC<CustomerLedgerModalProps> = ({
     if (mobile.length === 10) mobile = `91${mobile}`;
 
     const dateStr = new Date().toLocaleDateString('en-IN');
-    let text = `*CUSTOMER ACCOUNT STATEMENT (खाता विवरण)*\n`;
+    let text = `*CUSTOMER ACCOUNT STATEMENT*\n`;
     text += `*${shopName}*\n`;
     text += `----------------------------------------\n`;
     text += `*Customer:* ${customer.name}\n`;
@@ -121,7 +231,7 @@ export const CustomerLedgerModal: React.FC<CustomerLedgerModalProps> = ({
             </div>
             <div>
               <h3 className="font-extrabold text-slate-900 text-lg">
-                Customer Ledger Account (खाता विवरण)
+                Customer Ledger Account
               </h3>
               <p className="text-xs text-slate-500 font-medium">
                 Detailed transaction log & account statement
@@ -130,6 +240,14 @@ export const CustomerLedgerModal: React.FC<CustomerLedgerModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
+            {onOpenPurchasedItems && (
+              <button
+                onClick={onOpenPurchasedItems}
+                className="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 font-extrabold text-xs border border-amber-200 transition flex items-center gap-1.5"
+              >
+                <ShoppingBag className="w-4 h-4 text-amber-600" /> Purchased Items
+              </button>
+            )}
             <button
               onClick={() => setIsRecordPaymentOpen(!isRecordPaymentOpen)}
               className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-sm transition flex items-center gap-1.5"
@@ -143,10 +261,10 @@ export const CustomerLedgerModal: React.FC<CustomerLedgerModalProps> = ({
               <Send className="w-3.5 h-3.5" /> WhatsApp
             </button>
             <button
-              onClick={handlePrint}
-              className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-xs shadow-sm transition flex items-center gap-1.5"
+              onClick={handleDownloadPDF}
+              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-sm transition flex items-center gap-1.5 active:scale-95"
             >
-              <Printer className="w-4 h-4" /> Print Statement
+              <Download className="w-4 h-4" /> Download PDF
             </button>
             <button
               onClick={onClose}
@@ -224,7 +342,7 @@ export const CustomerLedgerModal: React.FC<CustomerLedgerModalProps> = ({
 
               <div>
                 <label className="block text-[10px] font-bold text-slate-600 uppercase mb-1">
-                  Remarks / Receipt Ref
+                  Remarks
                 </label>
                 <input
                   type="text"
@@ -301,7 +419,7 @@ export const CustomerLedgerModal: React.FC<CustomerLedgerModalProps> = ({
                   <thead className="bg-slate-100 text-slate-700 font-mono uppercase font-bold border-b border-slate-200">
                     <tr>
                       <th className="py-2.5 px-3">Date & Time</th>
-                      <th className="py-2.5 px-3">Description / Ref #</th>
+                      <th className="py-2.5 px-3">Description</th>
                       <th className="py-2.5 px-3 text-right text-rose-700">Debit (Billed)</th>
                       <th className="py-2.5 px-3 text-right text-emerald-700">Credit (Paid)</th>
                       <th className="py-2.5 px-3 text-right">Balance Due</th>
@@ -328,11 +446,6 @@ export const CustomerLedgerModal: React.FC<CustomerLedgerModalProps> = ({
                           </td>
                           <td className="py-2.5 px-3 font-semibold text-slate-900">
                             {l.description}
-                            {l.referenceNo && (
-                              <span className="block text-[10px] font-mono text-slate-400">
-                                Ref: {l.referenceNo}
-                              </span>
-                            )}
                           </td>
                           <td className="py-2.5 px-3 text-right font-mono text-rose-600 font-bold">
                             {l.debit > 0 ? formatCurrency(l.debit) : '-'}

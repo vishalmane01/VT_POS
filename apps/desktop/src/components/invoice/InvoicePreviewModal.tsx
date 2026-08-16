@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchApi } from '../../api/client';
 import { formatCurrency, formatQuantity } from '@hardware-pos/utilities';
+import { useNavigate } from 'react-router-dom';
+import { useCartStore } from '../../store/useCartStore';
 import {
   Printer,
   X,
@@ -11,6 +13,7 @@ import {
   Phone,
   MapPin,
   MessageSquare,
+  Edit2,
 } from 'lucide-react';
 
 interface InvoicePreviewModalProps {
@@ -19,6 +22,8 @@ interface InvoicePreviewModalProps {
 }
 
 export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({ sale, onClose }) => {
+  const navigate = useNavigate();
+  const { loadSaleForEdit } = useCartStore();
   const [isWhatsAppModalOpen, setIsWhatsAppModalOpen] = useState(false);
   const [customMobile, setCustomMobile] = useState(sale.customerMobile || '');
 
@@ -28,11 +33,11 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({ sale, 
   });
 
   const shop = settingsData?.settings || {
-    shopName: 'SHREE SAMARTH HARDWARE & BUILDING MATERIALS',
-    shopAddress: 'Plot 42, Industrial Estate, Kolhapur-Sangli Road, MH 416005',
-    shopMobile: '+91 98765 43210',
+    shopName: 'Vaibhav Traders, Kashil',
+    shopAddress: 'Sadguru Nivas, Near ST Stand, Pal Road, Kashil 415519',
+    shopMobile: '+91 9657982117',
     gstin: '27ABCDE1234F1Z5',
-    termsAndConditions: '1. Goods once sold will not be taken back.\n2. Subject to Kolhapur Jurisdiction.',
+    termsAndConditions: '1. Goods once sold will not be accepted without tax receipt.\n2. Subject to Kolhapur jurisdiction.',
   };
 
   const currentSaleTotal = Number(sale.grandTotal || 0);
@@ -44,7 +49,7 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({ sale, 
   const transportationCharge = Number(sale.transportationCharge || 0);
 
   const buildWhatsAppText = () => {
-    const shopNameStr = shop.shopName || 'Shree Samarth Hardware';
+    const shopNameStr = shop.shopName || 'Vaibhav Traders, Kashil';
     const dateStr = new Date(sale.createdAt || sale.invoiceDate).toLocaleString('en-IN', {
       day: '2-digit',
       month: 'short',
@@ -77,12 +82,12 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({ sale, 
     msg += `----------------------------------------\n`;
     msg += `*Current Sale Total:* Rs.${currentSaleTotal}\n`;
     if (previousBalance > 0) {
-      msg += `*Previous Balance (मागील बाकी):* Rs.${previousBalance}\n`;
+      msg += `*Previous Balance:* Rs.${previousBalance}\n`;
     }
-    msg += `*TOTAL AMOUNT PAYABLE (एकूण देय):* Rs.${totalBillWithPrevious}\n`;
+    msg += `*TOTAL AMOUNT PAYABLE:* Rs.${totalBillWithPrevious}\n`;
     msg += `*Paid Today:* Rs.${paidAmount} (${sale.paymentMethod})\n`;
     if (netClosingDue > 0) {
-      msg += `*NET OUTSTANDING DUE (एकूण बाकी):* Rs.${netClosingDue}\n`;
+      msg += `*NET OUTSTANDING DUE:* Rs.${netClosingDue}\n`;
     } else {
       msg += `*STATUS:* FULLY PAID / NO DUE\n`;
     }
@@ -122,6 +127,16 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({ sale, 
           </div>
           <div className="flex items-center gap-2">
             <button
+              onClick={() => {
+                loadSaleForEdit(sale);
+                onClose();
+                navigate('/pos');
+              }}
+              className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-slate-950 font-extrabold text-xs shadow-md transition flex items-center gap-1.5"
+            >
+              <Edit2 className="w-4 h-4" /> Edit Bill
+            </button>
+            <button
               onClick={() => setIsWhatsAppModalOpen(true)}
               className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-xs shadow-md transition flex items-center gap-2"
             >
@@ -153,7 +168,7 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({ sale, 
                 </div>
                 <div>
                   <h1 className="text-xl font-extrabold text-slate-900 tracking-tight">
-                    {shop.shopName || 'SHREE SAMARTH HARDWARE & BUILDING MATERIALS'}
+                    {shop.shopName || 'Vaibhav Traders, Kashil'}
                   </h1>
                   <p className="text-xs text-slate-600 mt-1">
                     {shop.shopAddress || 'Plot 42, Industrial Estate, Kolhapur-Sangli Road, MH 416005'}
@@ -230,7 +245,6 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({ sale, 
                       <td className="py-2.5 px-3 font-mono text-slate-400">{idx + 1}</td>
                       <td className="py-2.5 px-3 font-semibold text-slate-900">
                         {item.productName}
-                        <span className="block text-[10px] font-mono text-slate-400">{item.sku}</span>
                       </td>
                       <td className="py-2.5 px-3 font-mono text-slate-600">{item.hsnSac || '7318'}</td>
                       <td className="py-2.5 px-3 text-center font-mono font-bold text-slate-800">
@@ -282,13 +296,13 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({ sale, 
 
                 {previousBalance > 0 && (
                   <div className="flex justify-between text-slate-800 font-bold bg-amber-50/80 px-2 py-1 rounded-md border border-amber-200 text-amber-950">
-                    <span>Previous Balance (मागील बाकी):</span>
+                    <span>Previous Balance:</span>
                     <span className="font-extrabold">{formatCurrency(previousBalance)}</span>
                   </div>
                 )}
 
                 <div className="flex justify-between text-xs font-extrabold text-slate-900 border-t-2 border-slate-400 pt-2 bg-amber-100/80 px-2 py-1.5 rounded-lg text-amber-950">
-                  <span>TOTAL BILL / PAYABLE (एकूण देय):</span>
+                  <span>TOTAL BILL / PAYABLE:</span>
                   <span className="text-amber-900 font-extrabold text-sm">{formatCurrency(totalBillWithPrevious)}</span>
                 </div>
 
@@ -298,7 +312,7 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({ sale, 
                 </div>
 
                 <div className="flex justify-between text-xs font-extrabold text-rose-700 pt-2 border-t border-slate-300">
-                  <span>Net Outstanding Balance Due (एकूण बाकी):</span>
+                  <span>Net Outstanding Balance Due:</span>
                   <span className="font-extrabold text-sm">{formatCurrency(netClosingDue)}</span>
                 </div>
               </div>

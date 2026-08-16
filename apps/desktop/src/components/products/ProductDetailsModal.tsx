@@ -61,9 +61,6 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="font-extrabold text-lg tracking-tight text-white">{product.name}</h3>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-extrabold border border-amber-500/30">
-                  {product.productCode}
-                </span>
               </div>
               <p className="text-xs text-slate-400 font-medium mt-0.5">
                 Category: {product.category?.name || 'General'} • Unit: {product.unit?.name || product.unit?.symbol || 'Pcs'}

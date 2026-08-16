@@ -2,15 +2,18 @@ import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchApi } from '../api/client';
 import { formatCurrency } from '@hardware-pos/utilities';
-import { UserPlus, Phone, MapPin, FileText, Edit2, Trash2, AlertTriangle, Search } from 'lucide-react';
+import { UserPlus, Phone, MapPin, FileText, Edit2, Trash2, AlertTriangle, Search, ShoppingBag, UploadCloud } from 'lucide-react';
 import { AddCustomerModal } from '../components/customers/AddCustomerModal';
 import { CustomerLedgerModal } from '../components/customers/CustomerLedgerModal';
+import { CustomerPurchasedItemsModal } from '../components/customers/CustomerPurchasedItemsModal';
+import { ImportCustomerExcelModal } from '../components/customers/ImportCustomerExcelModal';
 
 export const CustomersPage: React.FC = () => {
   const queryClient = useQueryClient();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [customerToEdit, setCustomerToEdit] = useState<any | null>(null);
   const [customerToDelete, setCustomerToDelete] = useState<any | null>(null);
 
@@ -18,6 +21,7 @@ export const CustomersPage: React.FC = () => {
   const [deleteMessage, setDeleteMessage] = useState<string | null>(null);
 
   const [selectedCustomerForLedgerId, setSelectedCustomerForLedgerId] = useState<string | null>(null);
+  const [selectedCustomerForItemsId, setSelectedCustomerForItemsId] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ['customersPage'],
@@ -80,12 +84,20 @@ export const CustomersPage: React.FC = () => {
             Track contractor balances, project delivery sites & ledger statements
           </p>
         </div>
-        <button
-          onClick={handleOpenAdd}
-          className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-slate-950 font-extrabold text-xs shadow-sm transition flex items-center gap-2"
-        >
-          <UserPlus className="w-4 h-4" /> Add New Customer / Contractor
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setIsImportModalOpen(true)}
+            className="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-xs border border-slate-300 transition flex items-center gap-2"
+          >
+            <UploadCloud className="w-4 h-4 text-amber-600" /> Import Excel / CSV
+          </button>
+          <button
+            onClick={handleOpenAdd}
+            className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-slate-950 font-extrabold text-xs shadow-sm transition flex items-center gap-2"
+          >
+            <UserPlus className="w-4 h-4" /> Add New Customer / Contractor
+          </button>
+        </div>
       </div>
 
       {/* Search Filter */}
@@ -158,6 +170,12 @@ export const CustomersPage: React.FC = () => {
                   </div>
                   <div className="flex items-center gap-1.5">
                     <button
+                      onClick={() => setSelectedCustomerForItemsId(c.id)}
+                      className="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-xs font-extrabold text-amber-800 flex items-center gap-1 border border-amber-200 transition"
+                    >
+                      <ShoppingBag className="w-3.5 h-3.5 text-amber-600" /> Purchased Items
+                    </button>
+                    <button
                       onClick={() => setSelectedCustomerForLedgerId(c.id)}
                       className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-extrabold text-slate-700 flex items-center gap-1 border border-slate-300 transition"
                     >
@@ -202,6 +220,18 @@ export const CustomersPage: React.FC = () => {
         <CustomerLedgerModal
           customer={selectedCustomerForLedgerId}
           onClose={() => setSelectedCustomerForLedgerId(null)}
+          onOpenPurchasedItems={() => {
+            setSelectedCustomerForItemsId(selectedCustomerForLedgerId);
+            setSelectedCustomerForLedgerId(null);
+          }}
+        />
+      )}
+
+      {/* Customer Purchased Items Modal */}
+      {selectedCustomerForItemsId && (
+        <CustomerPurchasedItemsModal
+          customer={selectedCustomerForItemsId}
+          onClose={() => setSelectedCustomerForItemsId(null)}
         />
       )}
 
@@ -251,6 +281,17 @@ export const CustomersPage: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Import Customer Excel Modal */}
+      {isImportModalOpen && (
+        <ImportCustomerExcelModal
+          onClose={() => setIsImportModalOpen(false)}
+          onSuccess={() => {
+            queryClient.invalidateQueries({ queryKey: ['customersPage'] });
+            queryClient.invalidateQueries({ queryKey: ['customers'] });
+          }}
+        />
       )}
     </div>
   );

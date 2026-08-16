@@ -12,9 +12,30 @@ export class CustomersController {
     return this.customersService.findAll(query);
   }
 
+  @Get('due/list')
+  async getDueCustomers() {
+    return this.customersService.getDueCustomers();
+  }
+
+  @Post('bulk-import')
+  async bulkImportCustomers(@Body() body: { customers: any[] }) {
+    return this.customersService.bulkImportCustomers(body.customers || []);
+  }
+
   @Get(':id')
   async getCustomerById(@Param('id') id: string) {
     return this.customersService.findOne(id);
+  }
+
+  @Get(':id/purchased-items')
+  async getCustomerPurchasedItems(
+    @Param('id') id: string,
+    @Query('search') search?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+    @Query('limit') limit?: number,
+  ) {
+    return this.customersService.getPurchasedItems(id, { search, startDate, endDate, limit });
   }
 
   @Post()

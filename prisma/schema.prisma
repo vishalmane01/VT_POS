@@ -419,10 +419,10 @@ model AuditLog {
 
 model SystemSettings {
   id                 String @id @default("default")
-  shopName           String @default("Shree Samarth Hardware & Building Materials")
-  shopAddress        String @default("Plot 42, Industrial Estate, Kolhapur Road, MH")
-  shopMobile         String @default("+91 9876543210")
-  shopEmail          String @default("contact@samarthhardware.com")
+  shopName           String @default("Vaibhav Traders, Kashil")
+  shopAddress        String @default("Sadguru Nivas, Near ST Stand, Pal Road, Kashil 415519")
+  shopMobile         String @default("+91 9657982117")
+  shopEmail          String @default("contact@vaibhavtraders.com")
   gstin              String @default("27AAAAA0000A1Z5")
   currency           String @default("INR")
   thermalPaperSize   String @default("80mm")

@@ -199,7 +199,7 @@ export const ReportsPage: React.FC = () => {
               </div>
 
               <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-                <span className="text-xs text-slate-500 font-bold block uppercase mb-1">Credit Udhar Sales</span>
+                <span className="text-xs text-slate-500 font-bold block uppercase mb-1">Credit Sales</span>
                 <span className="text-2xl font-extrabold font-mono text-rose-600">
                   {formatCurrency(stats.creditSalesTotal)}
                 </span>

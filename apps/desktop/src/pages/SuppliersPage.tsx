@@ -588,7 +588,7 @@ export const SuppliersPage: React.FC = () => {
                 <thead className="bg-slate-100 text-slate-700 font-mono uppercase font-bold border-b border-slate-200">
                   <tr>
                     <th className="py-2.5 px-3">Date & Time</th>
-                    <th className="py-2.5 px-3">Description / Ref #</th>
+                    <th className="py-2.5 px-3">Description</th>
                     <th className="py-2.5 px-3 text-right text-emerald-700">Debit (Paid)</th>
                     <th className="py-2.5 px-3 text-right text-rose-700">Credit (Billed)</th>
                     <th className="py-2.5 px-3 text-right">Balance Payable</th>
@@ -613,11 +613,6 @@ export const SuppliersPage: React.FC = () => {
                         </td>
                         <td className="py-2.5 px-3 font-semibold text-slate-900">
                           {l.description}
-                          {l.referenceNo && (
-                            <span className="block text-[10px] font-mono text-slate-400">
-                              Ref: {l.referenceNo}
-                            </span>
-                          )}
                         </td>
                         <td className="py-2.5 px-3 text-right font-mono text-emerald-600 font-bold">
                           {l.debit > 0 ? formatCurrency(l.debit) : '-'}

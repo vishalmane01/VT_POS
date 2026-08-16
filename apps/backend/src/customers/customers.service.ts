@@ -27,6 +27,25 @@ export class CustomersService {
     return { success: true, count: customers.length, customers };
   }
 
+  async getDueCustomers() {
+    const customers = await this.prisma.customer.findMany({
+      where: {
+        active: true,
+        currentBalance: { gt: 0 },
+      },
+      orderBy: { currentBalance: 'desc' },
+    });
+
+    const totalDueAmount = customers.reduce((sum, c) => sum + (c.currentBalance || 0), 0);
+
+    return {
+      success: true,
+      count: customers.length,
+      totalDueAmount,
+      customers,
+    };
+  }
+
   async findOne(id: string) {
     const customer = await this.prisma.customer.findUnique({
       where: { id },
@@ -52,6 +71,147 @@ export class CustomersService {
     }
 
     return { success: true, customer };
+  }
+
+  async getPurchasedItems(customerId: string, query?: { search?: string; startDate?: string; endDate?: string; limit?: number }) {
+    const customer = await this.prisma.customer.findUnique({ where: { id: customerId } });
+    if (!customer) {
+      throw new NotFoundException('Customer not found');
+    }
+
+    const whereClause: any = { customerId };
+
+    if (query?.startDate || query?.endDate) {
+      whereClause.createdAt = {};
+      if (query.startDate) {
+        whereClause.createdAt.gte = new Date(query.startDate);
+      }
+      if (query.endDate) {
+        const end = new Date(query.endDate);
+        end.setHours(23, 59, 59, 999);
+        whereClause.createdAt.lte = end;
+      }
+    }
+
+    const sales = await this.prisma.sale.findMany({
+      where: whereClause,
+      include: {
+        items: {
+          include: {
+            product: {
+              include: { category: true },
+            },
+          },
+        },
+        cashier: {
+          select: { id: true, name: true, email: true },
+        },
+        payments: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const allItems: any[] = [];
+    const productStatsMap = new Map<string, { productName: string; sku: string; totalQuantity: number; totalAmount: number; unitSymbol: string }>();
+
+    for (const sale of sales) {
+      for (const item of sale.items) {
+        const key = item.productId || item.productName;
+        const existing = productStatsMap.get(key);
+        if (existing) {
+          existing.totalQuantity += item.quantity;
+          existing.totalAmount += item.totalAmount;
+        } else {
+          productStatsMap.set(key, {
+            productName: item.productName,
+            sku: item.sku,
+            totalQuantity: item.quantity,
+            totalAmount: item.totalAmount,
+            unitSymbol: item.unitSymbol || 'Pcs',
+          });
+        }
+
+        allItems.push({
+          id: item.id,
+          saleId: sale.id,
+          invoiceNumber: sale.invoiceNumber,
+          createdAt: sale.createdAt || sale.invoiceDate,
+          paymentMethod: sale.paymentMethod,
+          status: sale.status,
+          cashierName: sale.cashier?.name || 'Staff',
+          productId: item.productId,
+          productName: item.productName,
+          sku: item.sku,
+          categoryName: item.product?.category?.name || 'Hardware',
+          quantity: item.quantity,
+          unitSymbol: item.unitSymbol || 'Pcs',
+          unitPrice: item.unitPrice,
+          mrp: item.mrp,
+          discountAmount: item.discountAmount,
+          gstRate: item.gstRate,
+          hsnSac: item.hsnSac,
+          taxableAmount: item.taxableAmount,
+          taxAmount: item.taxAmount,
+          totalAmount: item.totalAmount,
+          sale,
+        });
+      }
+    }
+
+    // Sort newest entry first (descending by createdAt)
+    allItems.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+    // Filter by search query if present
+    let filteredItems = allItems;
+    if (query?.search && query.search.trim().length > 0) {
+      const term = query.search.trim().toLowerCase();
+      filteredItems = allItems.filter(
+        (item) =>
+          item.productName.toLowerCase().includes(term) ||
+          (item.sku && item.sku.toLowerCase().includes(term)) ||
+          item.invoiceNumber.toLowerCase().includes(term) ||
+          item.categoryName.toLowerCase().includes(term)
+      );
+    }
+
+    if (query?.limit) {
+      filteredItems = filteredItems.slice(0, Number(query.limit));
+    }
+
+    const totalOrdersCount = sales.length;
+    const totalItemsPurchasedCount = allItems.length;
+    const totalSpent = sales.reduce((acc, s) => acc + s.grandTotal, 0);
+    const totalPaid = sales.reduce((acc, s) => acc + s.paidAmount, 0);
+    const totalDue = sales.reduce((acc, s) => acc + s.dueAmount, 0);
+    const avgOrderValue = totalOrdersCount > 0 ? totalSpent / totalOrdersCount : 0;
+
+    const topPurchasedProducts = Array.from(productStatsMap.values())
+      .sort((a, b) => b.totalQuantity - a.totalQuantity)
+      .slice(0, 5);
+
+    return {
+      success: true,
+      customer: {
+        id: customer.id,
+        name: customer.name,
+        mobile: customer.mobile,
+        address: customer.address,
+        gstin: customer.gstin,
+        customerType: customer.customerType,
+        currentBalance: customer.currentBalance,
+      },
+      summary: {
+        totalOrdersCount,
+        totalItemsPurchasedCount,
+        totalSpent,
+        totalPaid,
+        totalDue,
+        avgOrderValue,
+        topPurchasedProducts,
+      },
+      items: filteredItems,
+      sales,
+    };
   }
 
   async recordPayment(customerId: string, data: { amount: number; paymentMethod?: string; notes?: string; referenceNo?: string }) {
@@ -257,5 +417,84 @@ export class CustomersService {
         message: 'Customer has associated transaction records and was marked inactive.',
       };
     }
+  }
+
+  async bulkImportCustomers(customerList: any[]) {
+    if (!Array.isArray(customerList) || customerList.length === 0) {
+      throw new BadRequestException('Customer array is empty or invalid');
+    }
+
+    let createdCount = 0;
+    let updatedCount = 0;
+
+    await this.prisma.$transaction(async (tx) => {
+      for (const item of customerList) {
+        const cleanName = item.name ? item.name.toString().trim() : '';
+        const cleanMobile = item.mobile ? item.mobile.toString().trim() : '';
+        if (!cleanName && !cleanMobile) continue;
+
+        const creditLimit = Number(item.creditLimit || 50000);
+        const openingBalance = Number(item.openingBalance || item.currentBalance || 0);
+
+        let existing = null;
+        if (cleanMobile) {
+          existing = await tx.customer.findFirst({ where: { mobile: cleanMobile } });
+        }
+        if (!existing && cleanName) {
+          existing = await tx.customer.findFirst({ where: { name: cleanName } });
+        }
+
+        if (existing) {
+          await tx.customer.update({
+            where: { id: existing.id },
+            data: {
+              name: cleanName || existing.name,
+              address: item.address ? item.address.toString().trim() : existing.address,
+              gstin: item.gstin ? item.gstin.toString().trim().toUpperCase() : existing.gstin,
+              email: item.email ? item.email.toString().trim() : existing.email,
+              customerType: item.customerType || existing.customerType || 'INDIVIDUAL',
+              creditLimit: creditLimit > 0 ? creditLimit : existing.creditLimit,
+            },
+          });
+          updatedCount++;
+        } else {
+          const newCust = await tx.customer.create({
+            data: {
+              name: cleanName || 'Walk-in Customer',
+              mobile: cleanMobile || `MOB-${Date.now().toString().slice(-6)}`,
+              email: item.email ? item.email.toString().trim() : null,
+              address: item.address ? item.address.toString().trim() : null,
+              gstin: item.gstin ? item.gstin.toString().trim().toUpperCase() : null,
+              customerType: item.customerType || 'INDIVIDUAL',
+              creditLimit: creditLimit,
+              openingBalance: openingBalance,
+              currentBalance: openingBalance,
+            },
+          });
+
+          if (openingBalance > 0) {
+            await tx.customerLedger.create({
+              data: {
+                customerId: newCust.id,
+                description: 'Opening Credit Balance (Bulk Import)',
+                debit: openingBalance,
+                credit: 0,
+                balance: openingBalance,
+                referenceNo: 'OPEN-BAL',
+              },
+            });
+          }
+          createdCount++;
+        }
+      }
+    });
+
+    return {
+      success: true,
+      message: `Bulk import completed. Created: ${createdCount}, Updated: ${updatedCount}`,
+      totalProcessed: customerList.length,
+      createdCount,
+      updatedCount,
+    };
   }
 }

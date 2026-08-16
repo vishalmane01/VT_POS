@@ -1,0 +1,5 @@
+Customer Name,Mobile Number,Customer Type,Address / Site Location,GSTIN Number,Credit Limit (₹),Opening Due Balance (₹),Email
+Ajay Deshmukh (Contractor),9822114455,CONTRACTOR,"Plot 14, Highway Touch Site, Kashil",27ABCDE1234F1Z5,100000,12500,ajay.deshmukh@gmail.com
+Suresh Patil,9970123456,INDIVIDUAL,"Pal Road, Near Bus Stand, Kashil 415519",,50000,0,
+Kashil Building Supplies (Wholesale),9423009988,WHOLESALER,"Industrial Estate Road, Karad",27AAACK1234H1Z8,250000,45000,contact@kashilsupplies.com
+Rohan Shinde (Builder),9850112233,CONTRACTOR,"Shinde Heights, Pal Road, Kashil",27AAAAA9999A1Z2,150000,8500,rohan.shinde@gmail.com

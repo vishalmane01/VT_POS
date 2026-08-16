@@ -5,6 +5,8 @@ import { formatCurrency, formatQuantity } from '@hardware-pos/utilities';
 import { SearchableUnitSelect } from '../components/common/SearchableUnitSelect';
 import { ProductDetailsModal } from '../components/products/ProductDetailsModal';
 import { CategoryManagerModal } from '../components/categories/CategoryManagerModal';
+import { ImportExcelModal } from '../components/inventory/ImportExcelModal';
+import { exportProductsPDF } from '../utils/exportProductsPDF';
 import {
   Boxes,
   Plus,
@@ -16,6 +18,8 @@ import {
   MinusCircle,
   Eye,
   Layers,
+  FileSpreadsheet,
+  Download,
 } from 'lucide-react';
 
 export const InventoryPage: React.FC = () => {
@@ -29,6 +33,7 @@ export const InventoryPage: React.FC = () => {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
   const [isCategoryManagerOpen, setIsCategoryManagerOpen] = useState(false);
+  const [isImportExcelOpen, setIsImportExcelOpen] = useState(false);
 
   const [selectedProduct, setSelectedProduct] = useState<any | null>(null);
   const [selectedProductDetails, setSelectedProductDetails] = useState<any | null>(null);
@@ -227,6 +232,20 @@ export const InventoryPage: React.FC = () => {
 
         <div className="flex items-center gap-3">
           <button
+            onClick={() => exportProductsPDF(filteredProducts, 'Inventory & Stock Balance Report')}
+            className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs shadow-sm transition flex items-center gap-2 active:scale-95"
+          >
+            <Download className="w-4 h-4 text-amber-400" /> Download PDF
+          </button>
+
+          <button
+            onClick={() => setIsImportExcelOpen(true)}
+            className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-sm transition flex items-center gap-2 active:scale-95"
+          >
+            <FileSpreadsheet className="w-4 h-4" /> Import Excel / CSV
+          </button>
+
+          <button
             onClick={() => setIsCategoryManagerOpen(true)}
             className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-xs border border-slate-300 transition flex items-center gap-2"
           >
@@ -328,7 +347,6 @@ export const InventoryPage: React.FC = () => {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 text-slate-700 font-mono uppercase font-bold border-b border-slate-200">
               <tr>
-                <th className="py-3.5 px-4">Product Code</th>
                 <th className="py-3.5 px-4">Product Name</th>
                 <th className="py-3.5 px-4">Category</th>
                 <th className="py-3.5 px-4 text-right">Purchase Price</th>
@@ -340,28 +358,19 @@ export const InventoryPage: React.FC = () => {
             <tbody className="divide-y divide-slate-200">
               {isLoading ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-400">
+                  <td colSpan={6} className="py-8 text-center text-slate-400">
                     Loading inventory...
                   </td>
                 </tr>
               ) : filteredProducts.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-500 font-medium">
+                  <td colSpan={6} className="py-8 text-center text-slate-500 font-medium">
                     No products found for selected category.
                   </td>
                 </tr>
               ) : (
                 filteredProducts.map((p: any) => (
                   <tr key={p.id} className="hover:bg-amber-50/60 cursor-pointer transition group">
-                    <td
-                      onClick={() => {
-                        setSelectedProductDetails(p);
-                        setIsDetailsModalOpen(true);
-                      }}
-                      className="py-3 px-4 font-mono font-bold text-amber-700 group-hover:underline"
-                    >
-                      {p.productCode}
-                    </td>
                     <td
                       onClick={() => {
                         setSelectedProductDetails(p);
@@ -550,18 +559,6 @@ export const InventoryPage: React.FC = () => {
                     onChange={(e) => setNewProductName(e.target.value)}
                     placeholder="e.g. UltraTech Weather Plus Cement 50kg"
                     className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-900 font-semibold focus:outline-none focus:border-amber-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-slate-600 font-bold mb-1">Product Code</label>
-                  <input
-                    type="text"
-                    required
-                    value={newProductCode}
-                    onChange={(e) => setNewProductCode(e.target.value)}
-                    placeholder="e.g. CEM-ULTRA-WP"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 font-mono font-semibold text-slate-900 focus:outline-none focus:border-amber-500"
                   />
                 </div>
 
@@ -846,6 +843,17 @@ export const InventoryPage: React.FC = () => {
           refetchInventory();
         }}
       />
+
+      {/* Modal 6: Bulk Import Products from Excel / CSV Sheet */}
+      {isImportExcelOpen && (
+        <ImportExcelModal
+          onClose={() => setIsImportExcelOpen(false)}
+          onSuccess={() => {
+            refetchInventory();
+            refetchCategories();
+          }}
+        />
+      )}
     </div>
   );
 };

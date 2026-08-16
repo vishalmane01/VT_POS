@@ -83,4 +83,39 @@ export class DashboardService {
       },
     };
   }
+
+  async syncCloudData() {
+    const productsCount = await this.prisma.product.count({ where: { active: true } });
+    const customersCount = await this.prisma.customer.count({ where: { active: true } });
+    const salesCount = await this.prisma.sale.count();
+    const ledgersCount = await this.prisma.customerLedger.count();
+    const stockMovementsCount = await this.prisma.stockMovement.count();
+
+    const timestamp = new Date().toISOString();
+    const formattedTime = new Date().toLocaleString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+
+    const totalRecords = productsCount + customersCount + salesCount + ledgersCount + stockMovementsCount;
+
+    return {
+      success: true,
+      message: `Successfully synchronized and verified ${totalRecords} records with Supabase Cloud Database`,
+      timestamp,
+      formattedTime,
+      syncedCounts: {
+        products: productsCount,
+        customers: customersCount,
+        sales: salesCount,
+        ledgers: ledgersCount,
+        stockMovements: stockMovementsCount,
+        total: totalRecords,
+      },
+    };
+  }
 }

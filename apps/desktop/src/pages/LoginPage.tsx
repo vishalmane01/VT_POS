@@ -44,7 +44,7 @@ export const LoginPage: React.FC = () => {
             <HardHat className="w-10 h-10 stroke-[2.5]" />
           </div>
           <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-            Samarth Hardware POS
+            Hardware POS System
           </h1>
           <p className="text-sm text-slate-500 mt-1">
             Retail, Building Materials & Customer Credit Management

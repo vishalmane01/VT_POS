@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Body, Param, Query, UseGuards, Request } from '@nestjs/common';
+import { Controller, Post, Get, Put, Body, Param, Query, UseGuards, Request } from '@nestjs/common';
 import { SalesService } from './sales.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CheckoutInput } from '@hardware-pos/validation';
@@ -21,5 +21,10 @@ export class SalesController {
   @Get(':id')
   async getSaleById(@Param('id') id: string) {
     return this.salesService.findOne(id);
+  }
+
+  @Put(':id')
+  async updateSale(@Param('id') id: string, @Body() body: CheckoutInput, @Request() req: any) {
+    return this.salesService.updateSale(id, body, req.user.id);
   }
 }

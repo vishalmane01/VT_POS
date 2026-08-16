@@ -14,7 +14,7 @@ export const Header: React.FC = () => {
     queryFn: () => fetchApi<any>('/settings'),
   });
 
-  const shopName = settingsData?.settings?.shopName || 'Shree Samarth Hardware';
+  const shopName = settingsData?.settings?.shopName || 'Vaibhav Traders, Kashil';
 
   return (
     <header className="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between select-none shadow-sm">

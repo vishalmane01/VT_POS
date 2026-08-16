@@ -44,6 +44,11 @@ export class InventoryController {
     return this.inventoryService.adjustStock(body, req.user.id);
   }
 
+  @Post('bulk-import')
+  async bulkImportProducts(@Body() body: { products: any[] }, @Request() req: any) {
+    return this.inventoryService.bulkImportProducts(body.products, req.user?.id);
+  }
+
   @Get('movements')
   async getMovements(@Query('productId') productId?: string) {
     return this.inventoryService.getMovements(productId);

@@ -23,7 +23,7 @@ export const Sidebar: React.FC = () => {
     queryFn: () => fetchApi<any>('/settings'),
   });
 
-  const shopName = settingsData?.settings?.shopName || 'SAMARTH POS';
+  const shopName = settingsData?.settings?.shopName || 'Vaibhav Traders';
 
   const navItems = [
     { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },

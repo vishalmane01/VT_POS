@@ -1,4 +1,4 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
 import { DashboardService } from './dashboard.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
@@ -10,5 +10,10 @@ export class DashboardController {
   @Get('stats')
   async getStats(@Query('date') date?: string) {
     return this.dashboardService.getStats(date);
+  }
+
+  @Post('sync-cloud')
+  async syncCloudData() {
+    return this.dashboardService.syncCloudData();
   }
 }

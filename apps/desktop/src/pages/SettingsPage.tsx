@@ -136,7 +136,7 @@ export const SettingsPage: React.FC = () => {
                   required
                   value={shopName}
                   onChange={(e) => setShopName(e.target.value)}
-                  placeholder="e.g. Shree Samarth Hardware & Building Materials"
+                  placeholder="e.g. Vaibhav Traders, Kashil"
                   className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs font-extrabold text-slate-900 focus:outline-none focus:border-amber-500 transition shadow-inner"
                 />
               </div>
@@ -199,7 +199,7 @@ export const SettingsPage: React.FC = () => {
                       type="email"
                       value={shopEmail}
                       onChange={(e) => setShopEmail(e.target.value)}
-                      placeholder="e.g. contact@samarthhardware.com"
+                      placeholder="e.g. contact@vaibhavtraders.com"
                       className="w-full bg-slate-50 border border-slate-300 rounded-xl pl-9 pr-3.5 py-2 text-xs font-medium text-slate-900 focus:outline-none focus:border-amber-500 transition"
                     />
                   </div>
