@@ -10,6 +10,8 @@ import { InventoryModule } from './inventory/inventory.module';
 import { UsersModule } from './users/users.module';
 import { SettingsModule } from './settings/settings.module';
 import { SuppliersModule } from './suppliers/suppliers.module';
+import { BackupModule } from './backup/backup.module';
+import { CloudSyncModule } from './sync/cloud-sync.module';
 
 @Module({
   imports: [
@@ -24,6 +26,8 @@ import { SuppliersModule } from './suppliers/suppliers.module';
     UsersModule,
     SettingsModule,
     SuppliersModule,
+    BackupModule,
+    CloudSyncModule,
   ],
 })
 export class AppModule {}

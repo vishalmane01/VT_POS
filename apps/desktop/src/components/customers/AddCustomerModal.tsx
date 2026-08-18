@@ -94,11 +94,11 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
       const payload: any = {
         name: name.trim(),
         mobile: mobile.trim(),
-        address: address.trim() || undefined,
-        email: email.trim() || undefined,
+        address: address.trim(),
+        email: email.trim(),
         customerType,
-        gstin: gstin.trim() || undefined,
-        notes: notes.trim() || undefined,
+        gstin: gstin.trim(),
+        notes: notes.trim(),
       };
 
       if (!isEditing) {
@@ -122,6 +122,8 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
         // Invalidate react-query cache for customers
         queryClient.invalidateQueries({ queryKey: ['customers'] });
         queryClient.invalidateQueries({ queryKey: ['customersPage'] });
+        queryClient.invalidateQueries({ queryKey: ['customerLedger'] });
+        queryClient.invalidateQueries({ queryKey: ['dashboardStats'] });
 
         if (onSuccess) {
           onSuccess(res.customer);

@@ -40,11 +40,10 @@ export const DashboardPage: React.FC = () => {
   const [selectedDate, setSelectedDate] = useState<string>(getTodayISO());
   const [selectedSaleForPreview, setSelectedSaleForPreview] = useState<any | null>(null);
   const [isSendDueModalOpen, setIsSendDueModalOpen] = useState(false);
-  const [isSyncing, setIsSyncing] = useState(false);
-  const [syncResult, setSyncResult] = useState<any | null>(null);
-  const [lastSyncTime, setLastSyncTime] = useState<string>('Just Now');
 
   const [isExportingExcel, setIsExportingExcel] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncResult, setSyncResult] = useState<any | null>(null);
 
   const handleExportExcel = async () => {
     setIsExportingExcel(true);
@@ -63,7 +62,6 @@ export const DashboardPage: React.FC = () => {
       const res: any = await fetchApi('/dashboard/sync-cloud', { method: 'POST' });
       if (res.success) {
         setSyncResult(res);
-        setLastSyncTime(res.formattedTime || new Date().toLocaleTimeString());
       }
     } catch (err: any) {
       alert(err.message || 'Failed to sync data with cloud database');

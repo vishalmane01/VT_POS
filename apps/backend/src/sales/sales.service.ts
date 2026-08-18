@@ -1,14 +1,18 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { CloudSyncService } from '../sync/cloud-sync.service';
 import { CheckoutInput } from '@hardware-pos/validation';
 import { calculateTax } from '@hardware-pos/utilities';
 
 @Injectable()
 export class SalesService {
-  constructor(private prisma: PrismaService) { }
+  constructor(
+    private prisma: PrismaService,
+    private cloudSyncService: CloudSyncService,
+  ) { }
 
   async createSale(checkoutData: CheckoutInput, cashierId: string) {
-    return this.prisma.$transaction(async (tx) => {
+    const result: any = await this.prisma.$transaction(async (tx) => {
       // 1. If customer info entered during billing, save customer to database
       let customerId = checkoutData.customerId;
       const cleanName = checkoutData.customerName ? checkoutData.customerName.trim() : '';
@@ -245,6 +249,12 @@ export class SalesService {
         },
       };
     });
+
+    if (result?.sale?.id) {
+      this.cloudSyncService.queueSaleSync(result.sale.id);
+    }
+
+    return result;
   }
 
   async findAll(limit: number = 20) {

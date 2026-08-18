@@ -1,7 +1,24 @@
 import React, { useState, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchApi } from '../api/client';
-import { Settings, Printer, Save, Store, Phone, MapPin, Mail, FileText, CheckCircle2, AlertCircle } from 'lucide-react';
+import {
+  Settings,
+  Printer,
+  Save,
+  Store,
+  Phone,
+  MapPin,
+  Mail,
+  FileText,
+  CheckCircle2,
+  AlertCircle,
+  ShieldCheck,
+  HardDrive,
+  Download,
+  Database,
+  RefreshCw,
+  Lock,
+} from 'lucide-react';
 
 export const SettingsPage: React.FC = () => {
   const queryClient = useQueryClient();
@@ -18,10 +35,35 @@ export const SettingsPage: React.FC = () => {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const [isCreatingBackup, setIsCreatingBackup] = useState(false);
+  const [backupMsg, setBackupMsg] = useState<string | null>(null);
+
   const { data, isLoading } = useQuery({
     queryKey: ['settings'],
     queryFn: () => fetchApi<any>('/settings'),
   });
+
+  const { data: backupData, refetch: refetchBackups } = useQuery({
+    queryKey: ['backupsList'],
+    queryFn: () => fetchApi<any>('/backup/list'),
+  });
+
+  const handleCreateBackup = async () => {
+    setIsCreatingBackup(true);
+    setBackupMsg(null);
+    try {
+      const res: any = await fetchApi('/backup/create', { method: 'POST' });
+      if (res.success) {
+        setBackupMsg(`Database backup created: ${res.filename}`);
+        refetchBackups();
+        setTimeout(() => setBackupMsg(null), 5000);
+      }
+    } catch (err: any) {
+      alert(err.message || 'Failed to create database backup');
+    } finally {
+      setIsCreatingBackup(false);
+    }
+  };
 
   useEffect(() => {
     if (data?.settings) {
@@ -245,6 +287,103 @@ export const SettingsPage: React.FC = () => {
                 />
               </div>
             </div>
+          </div>
+
+          {/* Data Safety & Anti-Deletion Backup Section */}
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4 shadow-sm">
+            <div className="border-b border-slate-200 pb-3 flex items-center justify-between">
+              <h3 className="font-extrabold text-slate-900 text-sm flex items-center gap-2">
+                <ShieldCheck className="w-5 h-5 text-emerald-600" /> Data Safety, Security & Anti-Deletion Safeguards
+              </h3>
+              <span className="text-[10px] font-mono font-bold bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded">
+                Active Shop Security Protection
+              </span>
+            </div>
+
+            {/* Security Badges Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
+                <div className="flex items-center gap-2 text-slate-900 font-extrabold text-xs">
+                  <Lock className="w-4 h-4 text-emerald-600" />
+                  <span>Password Encryption</span>
+                </div>
+                <p className="text-[11px] text-slate-500 font-medium">
+                  Staff passwords are encrypted with bcrypt hashing. No plaintext passwords stored.
+                </p>
+              </div>
+
+              <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
+                <div className="flex items-center gap-2 text-slate-900 font-extrabold text-xs">
+                  <HardDrive className="w-4 h-4 text-amber-600" />
+                  <span>Soft-Delete Safeguards</span>
+                </div>
+                <p className="text-[11px] text-slate-500 font-medium">
+                  Customers, products, and users with transaction histories are soft-deleted (`active: false`) so bills & ledgers are never lost.
+                </p>
+              </div>
+
+              <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
+                <div className="flex items-center gap-2 text-slate-900 font-extrabold text-xs">
+                  <Database className="w-4 h-4 text-sky-600" />
+                  <span>Automatic Startup Backup</span>
+                </div>
+                <p className="text-[11px] text-slate-500 font-medium">
+                  The backend automatically creates a timestamped database snapshot on server startup and keeps 30 days of backups.
+                </p>
+              </div>
+            </div>
+
+            {/* Instant Backup Controls */}
+            <div className="pt-3 border-t border-slate-100 flex items-center justify-between flex-wrap gap-3">
+              <div>
+                <h4 className="font-extrabold text-slate-900 text-xs">Instant Database Backup</h4>
+                <p className="text-[11px] text-slate-500 font-medium">
+                  Create a manual snapshot copy of your POS database file (`dev.db`) anytime for safe storage.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleCreateBackup}
+                disabled={isCreatingBackup}
+                className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-xs shadow-sm transition flex items-center gap-2 disabled:opacity-50"
+              >
+                <Database className="w-4 h-4" />
+                {isCreatingBackup ? 'Creating Backup...' : 'Create Instant Database Backup'}
+              </button>
+            </div>
+
+            {backupMsg && (
+              <div className="p-3 bg-emerald-100 border border-emerald-300 text-emerald-900 text-xs font-bold rounded-xl flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>{backupMsg}</span>
+              </div>
+            )}
+
+            {/* Historical Backups Table */}
+            {backupData?.backups && backupData.backups.length > 0 && (
+              <div className="pt-2">
+                <h4 className="font-extrabold text-slate-900 text-xs mb-2">Available Database Backups</h4>
+                <div className="max-h-48 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-200 text-xs">
+                  {backupData.backups.map((b: any, idx: number) => (
+                    <div key={b.filename || idx} className="p-3 flex items-center justify-between bg-white hover:bg-slate-50">
+                      <div>
+                        <span className="font-mono font-bold text-slate-800 block text-xs">{b.filename}</span>
+                        <span className="text-[10px] text-slate-500 font-mono">
+                          Date: {new Date(b.createdAt).toLocaleString('en-IN')} | Size: {(b.sizeBytes / 1024).toFixed(1)} KB
+                        </span>
+                      </div>
+                      <a
+                        href={`http://localhost:3001/api/backup/download/${b.filename}`}
+                        download={b.filename}
+                        className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1 border border-slate-300 transition"
+                      >
+                        <Download className="w-3.5 h-3.5 text-amber-600" /> Download .db
+                      </a>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Save Action Button */}

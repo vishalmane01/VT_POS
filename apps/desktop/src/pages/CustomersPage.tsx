@@ -212,6 +212,10 @@ export const CustomersPage: React.FC = () => {
           setIsAddModalOpen(false);
           setCustomerToEdit(null);
         }}
+        onSuccess={() => {
+          queryClient.invalidateQueries({ queryKey: ['customersPage'] });
+          queryClient.invalidateQueries({ queryKey: ['customers'] });
+        }}
         customerToEdit={customerToEdit}
       />
 

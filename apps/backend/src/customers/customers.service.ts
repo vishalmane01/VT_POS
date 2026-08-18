@@ -1,9 +1,13 @@
 import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { CloudSyncService } from '../sync/cloud-sync.service';
 
 @Injectable()
 export class CustomersService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private cloudSyncService: CloudSyncService,
+  ) {}
 
   async findAll(query?: string) {
     const whereClause: any = { active: true };
@@ -335,6 +339,8 @@ export class CustomersService {
       });
     }
 
+    this.cloudSyncService.queueCustomerSync(customer.id);
+
     return { success: true, customer };
   }
 
@@ -351,32 +357,36 @@ export class CustomersService {
 
     const updateData: any = {};
 
-    if (data.name && data.name.trim()) {
+    if (data.name !== undefined && data.name !== null && data.name.trim()) {
       const inputName = data.name.trim();
-      if (inputName.toLowerCase() !== existing.name.trim().toLowerCase()) {
-        const dupName = existingCustomers.find(
-          (c) => c.id !== id && c.name.trim().toLowerCase() === inputName.toLowerCase()
-        );
-        if (dupName) {
-          throw new BadRequestException(
-            `Customer with name '${inputName}' already exists in database (Mobile: ${dupName.mobile})`
+      if (inputName !== existing.name) {
+        if (inputName.toLowerCase() !== existing.name.trim().toLowerCase()) {
+          const dupName = existingCustomers.find(
+            (c) => c.id !== id && c.name.trim().toLowerCase() === inputName.toLowerCase()
           );
+          if (dupName) {
+            throw new BadRequestException(
+              `Customer with name '${inputName}' already exists in database (Mobile: ${dupName.mobile})`
+            );
+          }
         }
         updateData.name = inputName;
       }
     }
 
-    if (data.mobile && data.mobile.trim()) {
+    if (data.mobile !== undefined && data.mobile !== null && data.mobile.trim()) {
       const inputMobile = data.mobile.trim();
       const normDigits = inputMobile.replace(/[^0-9]/g, '');
-      if (normDigits !== existing.mobile.replace(/[^0-9]/g, '')) {
-        const dupMobile = existingCustomers.find(
-          (c) => c.id !== id && c.mobile.replace(/[^0-9]/g, '') === normDigits
-        );
-        if (dupMobile) {
-          throw new BadRequestException(
-            `Customer with mobile number '${inputMobile}' already exists in database (${dupMobile.name})`
+      if (inputMobile !== existing.mobile) {
+        if (normDigits !== existing.mobile.replace(/[^0-9]/g, '')) {
+          const dupMobile = existingCustomers.find(
+            (c) => c.id !== id && c.mobile.replace(/[^0-9]/g, '') === normDigits
           );
+          if (dupMobile) {
+            throw new BadRequestException(
+              `Customer with mobile number '${inputMobile}' already exists in database (${dupMobile.name})`
+            );
+          }
         }
         updateData.mobile = inputMobile;
       }
@@ -393,6 +403,8 @@ export class CustomersService {
       where: { id },
       data: updateData,
     });
+
+    this.cloudSyncService.queueCustomerSync(updatedCustomer.id);
 
     return { success: true, customer: updatedCustomer };
   }

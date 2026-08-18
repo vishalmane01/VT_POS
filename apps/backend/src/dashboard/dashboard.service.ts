@@ -1,9 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { CloudSyncService } from '../sync/cloud-sync.service';
 
 @Injectable()
 export class DashboardService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private cloudSyncService: CloudSyncService,
+  ) {}
 
   async getStats(dateQuery?: string) {
     let targetDate = new Date();
@@ -85,6 +89,8 @@ export class DashboardService {
   }
 
   async syncCloudData() {
+    await this.cloudSyncService.syncFullDatabaseToCloud();
+
     const productsCount = await this.prisma.product.count({ where: { active: true } });
     const customersCount = await this.prisma.customer.count({ where: { active: true } });
     const salesCount = await this.prisma.sale.count();
